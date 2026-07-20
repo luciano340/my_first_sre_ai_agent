@@ -1,0 +1,14 @@
+.env
+.env.local
+.env.*
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+instance/
+.webassets-cache
+.pytest_cache/
+.coverage

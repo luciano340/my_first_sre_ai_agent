@@ -1,0 +1,59 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: event
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+    ports:
+      - "3306:3306"
+    container_name: mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  producer:
+    depends_on:
+      mysql:
+        condition: service_healthy
+    build: 
+      context: ./
+      dockerfile: Dockerfile
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+    container_name: producer
+
+  langgraph-studio:
+    image: node:20-slim
+    container_name: ai_agent
+    working_dir: /app
+    volumes:
+      - ./ai_agent:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY}
+      - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
+      - LANGCHAIN_TRACING_V2=true
+    command: >
+      sh -c "
+      npx -y @langchain/langgraph-cli dev --host 0.0.0.0 &&
+      echo -e '========================================================================' &&
+      echo -e '🚀 AIOps Observability Environment Ready!' &&
+      echo -e '👉 CLICK HERE TO ACCESS: https://smith.langchain.com/studio/?baseUrl=http://localhost:2024' &&
+      echo -e '========================================================================'
+      "
+    ports:
+      - "2024:2024"
+    depends_on:
+      - producer
